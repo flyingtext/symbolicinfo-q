@@ -1,0 +1,18 @@
+#pragma once
+inline constexpr char dense_shader[] = R"wgsl(@DENSE_SHADER@)wgsl";
+
+inline constexpr char graph_shader[] = R"wgsl(@GRAPH_SHADER@)wgsl";
+
+inline constexpr char sampling_shader[] = R"wgsl(@SAMPLING_SHADER@)wgsl";
+
+inline constexpr char sliced_shader[] = R"wgsl(@SLICED_SHADER@)wgsl";
+
+inline constexpr char conditional_shader[] = R"wgsl(@CONDITIONAL_SHADER@)wgsl";
+
+inline constexpr char phase_batch_shader[] = R"wgsl(@PHASE_BATCH_SHADER@)wgsl";
+
+inline constexpr char phase_gather_shader[] = R"wgsl(@PHASE_GATHER_SHADER@)wgsl";
+
+inline constexpr char frontier_shader[] = R"wgsl(@FRONTIER_SHADER@)wgsl";
+
+inline constexpr char observable_prefix_shader[] = R"wgsl(@OBSERVABLE_PREFIX_SHADER@)wgsl";

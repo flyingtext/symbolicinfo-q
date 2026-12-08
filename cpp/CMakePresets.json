@@ -1,0 +1,49 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {
+      "name": "release-tuned",
+      "generator": "Unix Makefiles",
+      "binaryDir": "${sourceDir}/build-tuned",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CARRIER_IPO": "ON",
+        "CARRIER_NATIVE": "ON",
+        "CARRIER_PGO": "OFF"
+      }
+    },
+    {
+      "name": "pgo-generate",
+      "inherits": "release-tuned",
+      "binaryDir": "${sourceDir}/build-pgo",
+      "cacheVariables": {
+        "CARRIER_PGO": "GENERATE",
+        "CARRIER_PROFILE_DIR": "${sourceDir}/build-pgo/profiles"
+      }
+    },
+    {
+      "name": "pgo-use",
+      "inherits": "pgo-generate",
+      "cacheVariables": {
+        "CARRIER_PGO": "USE"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "release-tuned",
+      "configurePreset": "release-tuned",
+      "jobs": 4
+    },
+    {
+      "name": "pgo-generate",
+      "configurePreset": "pgo-generate",
+      "jobs": 4
+    },
+    {
+      "name": "pgo-use",
+      "configurePreset": "pgo-use",
+      "jobs": 4
+    }
+  ]
+}

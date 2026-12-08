@@ -1,0 +1,30 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the paper listed under preferred-citation."
+title: "SymbolicInfo Q (code name Carrier)"
+type: software
+version: paper-v1
+date-released: 2026-12-08
+commit: e4d8e69378cb0f8951826740af24f93f6993209f
+license: PolyForm-Noncommercial-1.0.0
+license-url: "https://polyformproject.org/licenses/noncommercial/1.0.0/"
+authors:
+  - family-names: Yoon
+    given-names: Jihyeon
+    affiliation: Unaffiliated
+    email: flyingtext@nate.com
+abstract: >-
+  Exact classical quantum circuit simulator used in the paper. Source snapshot
+  of commit e4d8e69378cb0f8951826740af24f93f6993209f with these changes: the
+  license notice written by tools/carrier_qasm.cpp into run reports names
+  PolyForm Noncommercial 1.0.0 and Jihyeon Yoon; benchmark sources, Makefiles
+  and internal development notes are removed. The algorithms and the
+  carrier_qasm executable are unchanged.
+preferred-citation:
+  type: article
+  title: "Robust exact classical simulation of quantum circuits by switching representations along path-branching structure"
+  authors:
+    - family-names: Yoon
+      given-names: Jihyeon
+      affiliation: Unaffiliated
+  status: submitted
+  journal: "Quantum Information Processing"

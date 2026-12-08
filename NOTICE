@@ -1,0 +1,36 @@
+SymbolicInfo Q (code name Carrier)
+Copyright 2026 Jihyeon Yoon
+Licensed under the PolyForm Noncommercial License 1.0.0 (see LICENSE).
+
+This distribution contains no third-party source code. The following
+third-party components are obtained separately at build time and are
+governed by their own licenses.
+
+1. Boost C++ Libraries (Multiprecision, Math, Random)
+   Used by: cpp, cpp-f32, cpp-gpu
+   Version: 1.92 tested (CMake requires >= 1.74)
+   License: Boost Software License 1.0
+   https://www.boost.org/LICENSE_1_0.txt
+
+2. WebGPU-distribution, including the webgpu.hpp C++ wrapper
+   Used by: cpp-gpu only (fetched by cpp-gpu/cmake/WebGPU.cmake when
+   CARRIER_WEBGPU=ON)
+   Source: https://github.com/eliemichel/WebGPU-distribution
+   Commit: 17dcd42a7683355e7a40ac4e97e77f36dff5b5ab
+   License: MIT License, Copyright (c) 2022-2024 Elie Michel
+
+3. wgpu-native
+   Used by: cpp-gpu only (prebuilt binary fetched through WebGPU-distribution)
+   Version: v24.0.3.1
+   Source: https://github.com/gfx-rs/wgpu-native
+   License: MIT License or Apache License 2.0, at your option
+
+Algorithms implemented independently from public-domain references:
+
+- xoshiro128** 1.1 by David Blackman and Sebastiano Vigna (public domain),
+  https://prng.di.unimi.it/xoshiro128starstar.c
+- SplitMix64 by Sebastiano Vigna (public domain)
+
+Optional Python tools used by some tests (not included, not needed to
+build the executables): Qiskit (Apache-2.0),
+NumPy (BSD-3-Clause), mpmath (BSD-3-Clause).

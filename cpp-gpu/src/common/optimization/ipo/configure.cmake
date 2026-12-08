@@ -1,0 +1,10 @@
+# Build-time Command: Deferred / Contraction. OFF selects ordinary linking.
+option(CARRIER_IPO "Enable supported interprocedural optimization" OFF)
+if(CARRIER_IPO)
+    include(CheckIPOSupported)
+    check_ipo_supported(RESULT carrier_ipo_ok OUTPUT carrier_ipo_error LANGUAGES CXX)
+    if(NOT carrier_ipo_ok)
+        message(FATAL_ERROR "IPO unavailable: ${carrier_ipo_error}")
+    endif()
+    set(CMAKE_INTERPROCEDURAL_OPTIMIZATION TRUE)
+endif()
