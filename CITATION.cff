@@ -5,13 +5,21 @@ type: software
 version: paper-v1
 date-released: 2026-12-08
 commit: e4d8e69378cb0f8951826740af24f93f6993209f
+repository-code: "https://github.com/flyingtext/symbolicinfo-q"
 license: PolyForm-Noncommercial-1.0.0
 license-url: "https://polyformproject.org/licenses/noncommercial/1.0.0/"
 authors:
   - family-names: Yoon
     given-names: Jihyeon
-    affiliation: Unaffiliated
-    email: flyingtext@nate.com
+    affiliation: Independent Researcher
+    email: somehowme@gmail.com
+keywords:
+  - classical simulation of quantum circuits
+  - exact simulation
+  - lower bounds
+  - branch-width
+  - Walsh characters
+  - tensor networks
 abstract: >-
   Exact classical quantum circuit simulator used in the paper. Source snapshot
   of commit e4d8e69378cb0f8951826740af24f93f6993209f with these changes: the
@@ -21,10 +29,10 @@ abstract: >-
   carrier_qasm executable are unchanged.
 preferred-citation:
   type: article
-  title: "Robust exact classical simulation of quantum circuits by switching representations along path-branching structure"
+  title: "Beyond Representation: An Entropic Obstruction to Exact Classical Simulation of Quantum Circuits"
   authors:
     - family-names: Yoon
       given-names: Jihyeon
-      affiliation: Unaffiliated
+      affiliation: Independent Researcher
   status: submitted
   journal: "Quantum Information Processing"
