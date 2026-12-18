@@ -5,6 +5,14 @@ using namespace carrier;
 void check(bool b){if(!b)throw std::runtime_error("compressed prefix check failed");}
 void near(Number a,Number b){using std::abs;auto d=(a-b).complex();check(abs(d.real)+abs(d.imag)<=std::max(Real(4096)*std::numeric_limits<Real>::epsilon(),Number::decimal("1e-60").real()));}
 int main(){try{
+ // The first control is open. Both branches have nonzero amplitude.
+ auto mixed=QuantumCircuit(3,2).appended(Gate::h(0));
+ for(int i=0;i<9;++i) mixed=mixed.appended(ControlledGate({0,1},Gate::x(2),Integer(2)));
+ const auto compiled=mixed.compile();
+ check(compiled.initial_state() && compiled.operations().empty());
+ for(unsigned key=0;key<8;++key)
+  near(compiled.initial_state()->amplitude(key),key==3 || key==6?Gate::h(0).matrix()[0]:Number(0));
+ check(!mixed.compile(optimization::Policy{}.with("0033",false)).initial_state());
  auto ghz=QuantumCircuit(8).appended(Gate::h(0));for(unsigned q=1;q<8;++q)ghz=ghz.appended(Gate::cx(q-1,q));
  const Number scale=Gate::h(0).matrix()[0];
  for(bool direct:{true,false,true})for(bool identities:{true,false,true}) {

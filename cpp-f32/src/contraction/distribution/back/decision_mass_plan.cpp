@@ -1,5 +1,5 @@
 #include "representation/individual/back/numeric-bit-operations/strategy.hpp"
-#include "carrier/contraction/deferred/back/exact-identity-products/operation.hpp"
+#include "contraction/distribution/back/scalar_product.hpp"
 #include "representation/distribution/middle/born-dag/strategy.hpp"
 #include "carrier/contraction/distribution/back/decision_mass_plan.hpp"
 #include <set>
@@ -13,16 +13,16 @@ Number DecisionMassPlan::mass(const Integer& mask,const Integer& pattern) const 
     const optimization::NumericBitOperations bits(optimizations_);
     if(mask<0 || pattern<0) throw std::invalid_argument("negative assignment");
     if((pattern&mask)!=pattern || (pattern>>qubits_)!=0) return 0;
-    Number result=1;
+    detail::ScalarProduct result;
     for(const auto& component:components_) {
         Integer local_mask=0,local_pattern=0;
         for(std::size_t i=0;i<component.bits.size();++i) {
             if(bits.test(mask,component.bits[i])) bits.set(local_mask,i);
             if(bits.test(pattern,component.bits[i])) bits.set(local_pattern,i);
         }
-        result=product(result,component.factor.contract(local_mask,local_pattern,optimizations_));
+        result.multiply(component.factor.contract(local_mask,local_pattern,optimizations_),product);
     }
-    return result;
+    return result.absolute();
 }
 std::array<Number,2> DecisionMassPlan::conditional_split(const Integer& mask,const Integer& pattern,std::size_t bit) const {
     const optimization::NumberProduct product(optimizations_);

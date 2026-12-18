@@ -10,11 +10,14 @@
 #include "carrier/contraction/individual/back/amplitude_evaluator.hpp"
 #include <iostream>
 using namespace carrier;
+// These tests exercise the phase kernels. Survey rewrites (0182-0184) cancel H.H on
+// idle wires, after which the kernels decline sparse boundaries by design.
+// Pin them off so the kernels stay under test.
 void check(bool b){if(!b)throw std::runtime_error("phase direct check failed");}
 void near(Number a,Number b){using std::abs;auto delta=(a-b).complex();check(abs(delta.real)+abs(delta.imag)<std::max(Real(8192)*std::numeric_limits<Real>::epsilon(),Number::decimal("1e-60").real()));}
 int main(){try{
  for(bool numeric_bits:{true,false,true})for(bool reuse:{true,false,true}) {
-  auto policy=optimization::Policy{}.with("0024",numeric_bits).with("0011",reuse);
+  auto policy=optimization::Policy{}.with("0182",false).with("0183",false).with("0184",false).with("0024",numeric_bits).with("0011",reuse);
   auto exact_circuit=QuantumCircuit(3);
   for(unsigned q=0;q<3;++q)exact_circuit=exact_circuit.appended(Gate::h(q,policy));
   PhasePolynomial exact_phase;exact_phase.exact_angles.emplace(1,SymbolicReal::rational(Rational(1)/256));
@@ -28,14 +31,14 @@ int main(){try{
   }
  }
 
- for(bool on:{false,true}) {auto layout=optimization::point_traversal(optimization::Policy{}.with("0118",on)).execute({3,0,3,7,1});check(layout.group_width==(on?4:1));check(layout.outputs.size()==(on?4:5));check(layout.mapping[2]==(on?0:2));}
+ for(bool on:{false,true}) {auto layout=optimization::point_traversal(optimization::Policy{}.with("0182",false).with("0183",false).with("0184",false).with("0118",on)).execute({3,0,3,7,1});check(layout.group_width==(on?4:1));check(layout.outputs.size()==(on?4:5));check(layout.mapping[2]==(on?0:2));}
  auto circuit=QuantumCircuit(3);for(unsigned q=0;q<3;++q)circuit=circuit.appended(Gate::h(q));circuit=circuit.appended(Gate::cx(0,1));
  for(unsigned i=0;i<32;++i)circuit=circuit.appended(PhasePolynomial{{{2,Real(0.125)/32}}});circuit=circuit.appended(Gate::cx(0,1));for(unsigned q=0;q<3;++q)circuit=circuit.appended(Gate::h(q));
  using std::sin;using std::cos;auto h=Gate::h(0).matrix()[0];Number scale=1;for(unsigned q=0;q<3;++q)scale=scale*Number(2)*h*h;
  auto expected=[&](unsigned key){return key==0?scale*Number(Real(cos(Real(0.125)))):key==3?scale*Number(Complex{0,Real(sin(Real(0.125)))}):Number(0);};
  for(bool notifications:{false,true}) for(auto backend:{ComputeBackend::cpu,ComputeBackend::webgpu}) for(bool owner:{false,true}) for(bool points:{false,true}) for(bool product_table:{false,true}) for(bool enabled:{false,true}){
   ComputeExecutor::select(backend);
-  auto policy=optimization::Policy{}.with("0053",notifications).with("0101",enabled).with("0015",false).with("0121",false).with("0144",product_table).with("0118",points).with("0119",false).with("0168",owner);
+  auto policy=optimization::Policy{}.with("0182",false).with("0183",false).with("0184",false).with("0053",notifications).with("0101",enabled).with("0015",false).with("0121",false).with("0144",product_table).with("0118",points).with("0119",false).with("0168",owner);
   auto plan=compile_slice_execution(circuit,0,true,policy);check(bool(plan)==enabled);
   AmplitudePlan general(circuit,policy);
   for(unsigned key=0;key<8;++key){near(general.evaluate(key),expected(key));if(plan)near(plan->evaluate(key),expected(key));}
@@ -45,7 +48,7 @@ int main(){try{
   const char* old=std::getenv("CARRIER_PHASE_BLOCK_QUBITS");const std::optional<std::string> saved=old?std::optional<std::string>(old):std::nullopt;
   setenv("CARRIER_PHASE_BLOCK_QUBITS","1",1);ComputeExecutor::select(ComputeBackend::webgpu);
   for(bool direct:{true,false,true})for(bool enabled:{true,false,true})for(bool hoist:{false,true}){
-   auto policy=optimization::Policy{}.with("0024",direct).with("0125",enabled).with("0128",hoist).with("0129",false);
+   auto policy=optimization::Policy{}.with("0182",false).with("0183",false).with("0184",false).with("0024",direct).with("0125",enabled).with("0128",hoist).with("0129",false);
    auto plan=compile_slice_execution(circuit,0,true,policy);check(bool(plan));
    const auto before=ComputeExecutor::statistics();const std::vector<Integer> keys{3,0,7,3,1,2,4,6,5,0};
    auto values=plan->evaluate_many(keys);const auto after=ComputeExecutor::statistics();
@@ -58,7 +61,7 @@ int main(){try{
  check(!compile_slice_execution(QuantumCircuit(3)));
  {
   auto offdiag=Gate::h(0);
-  auto policy=optimization::Policy{}.with("0150",true);
+  auto policy=optimization::Policy{}.with("0182",false).with("0183",false).with("0184",false).with("0150",true);
   check(!optimization::diagonal_log(policy).execute(offdiag));
   auto diagonal=Gate({0},{Number(Complex{0,1}),0,0,1});
   auto circuit=QuantumCircuit(1).appended(Gate::h(0));for(unsigned i=0;i<33;++i)circuit=circuit.appended(diagonal);circuit=circuit.appended(Gate::h(0));
@@ -68,7 +71,7 @@ int main(){try{
  {
   const Real magnitude=Real(1)+Real(2)*std::numeric_limits<Real>::epsilon();
   std::vector<Number> matrix(16);matrix[0]=Number(magnitude);matrix[5]=Number(Complex{0,1});matrix[10]=-1;matrix[15]=Number(Complex{0,-1});
-  auto gate=Gate({0,1},matrix);auto policy=optimization::Policy{}.with("0150",true);
+  auto gate=Gate({0,1},matrix);auto policy=optimization::Policy{}.with("0182",false).with("0183",false).with("0184",false).with("0150",true);
   struct Layer {PhasePolynomial phase;std::map<Integer,Real> log_scales;};
   std::vector<Integer> rows{Integer(1)<<65,(Integer(1)<<130)|(Integer(1)<<65)};
   Layer layer;check(optimization::lower_diagonal(gate,layer,rows,policy));check(!layer.log_scales.empty());
@@ -82,7 +85,7 @@ int main(){try{
   Layer declined;check(!optimization::lower_diagonal(gate,declined,rows,policy.with("0150",false)));check(declined.phase.angles.empty() && declined.log_scales.empty());
  }
  for(bool enabled:{false,true}) {
-  auto policy=optimization::Policy{}.with("0021",enabled);
+  auto policy=optimization::Policy{}.with("0182",false).with("0183",false).with("0184",false).with("0021",enabled);
   optimization::AmplitudeQueryCache<int> cache;unsigned builds=0;
   auto factory=[&]{++builds;return std::make_shared<int>(7);};
   auto a=cache.get(policy,factory),b=cache.get(policy,factory);check((a==b)==enabled);check(builds==(enabled?1:2));
@@ -93,7 +96,7 @@ int main(){try{
   check(state.amplitudes({}).empty());bool failed=false;try{state.amplitudes({0,8});}catch(const std::out_of_range&){failed=true;}check(failed);
  }
  for(bool enabled:{false,true}) {
-  optimization::AmplitudeQueryCache<int> cache;auto policy=optimization::Policy{}.with("0021",enabled);
+  optimization::AmplitudeQueryCache<int> cache;auto policy=optimization::Policy{}.with("0182",false).with("0183",false).with("0184",false).with("0021",enabled);
   bool failed=false;try{cache.get(policy,[]()->std::shared_ptr<int>{throw std::runtime_error("plan failure");});}catch(const std::runtime_error&){failed=true;}check(failed);
   std::array<std::shared_ptr<int>,4> values;std::array<std::thread,4> workers;std::barrier rendezvous(4);std::atomic<unsigned> builds=0;
   for(unsigned i=0;i<4;++i)workers[i]=std::thread([&,i]{values[i]=cache.get(policy,[&]{++builds;rendezvous.arrive_and_wait();return std::make_shared<int>(17);});});
@@ -102,7 +105,7 @@ int main(){try{
   auto again=cache.get(policy,[&]{++builds;return std::make_shared<int>(17);});check(builds==(enabled?4:5));check((again==values[0])==enabled);
  }
  for(bool direct:{true,false,true}) for(bool enabled:{false,true}) {
-  auto policy=optimization::Policy{}.with("0074",enabled).with("0024",direct);
+  auto policy=optimization::Policy{}.with("0182",false).with("0183",false).with("0184",false).with("0074",enabled).with("0024",direct);
   std::vector<Integer> wires{20,40,80};std::map<Integer,Number> coefficients{{3,2},{7,Number(Complex{0,1})}};
   auto split=optimization::walsh_character(policy).execute({coefficients,wires,policy});check(bool(split)==enabled);if(split){check(split->factors.size()==2);check(split->residual.at(0)==Number(2));check(split->residual.at(4)==Number(Complex{0,1}));}
   auto circuit=QuantumCircuit(3);for(unsigned q=0;q<3;++q)circuit=circuit.appended(Gate::h(q));circuit=circuit.appended(WalshDiagonal{coefficients});
@@ -111,7 +114,7 @@ int main(){try{
  }
  for(bool enabled:{false,true}) {
   // Inspect primitive boundary lowering without optional region fusion.
-  auto policy=optimization::Policy{}.with("0012",enabled).with("0076",false);
+  auto policy=optimization::Policy{}.with("0182",false).with("0183",false).with("0184",false).with("0012",enabled).with("0076",false).with("0074",false).with("0178",false);
   auto cx=Gate::cx(0,1);auto z=Gate::z(1);auto swap=Gate::swap(0,1);
   check(optimization::gate_boundary(policy).execute({2,cx.matrix()}).size()==(enabled?1:2));
   check(optimization::gate_boundary(policy).execute({1,z.matrix()}).size()==(enabled?0:1));

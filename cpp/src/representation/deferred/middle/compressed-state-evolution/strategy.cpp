@@ -1,5 +1,6 @@
 #include "representation/deferred/middle/compressed-state-evolution/strategy.hpp"
 #include <set>
+#include "representation/deferred/back/compressed-state-evolution/kernel.hpp"
 #include "carrier/representation/deferred/middle/decision_diagram.hpp"
 #include "carrier/representation/deferred/middle/walsh_spectrum.hpp"
 namespace carrier {
@@ -30,18 +31,21 @@ QuantumCircuit PrefixAbsorber::absorb_compressed_impl(const QuantumCircuit& sour
                 i+=batch.size()-1;entangled|=gate->targets().size()>1;
                 for(const auto& g:batch)for(const auto& v:g.matrix())removed+=!v.is_zero();
             } else if(const auto* controlled=std::get_if<ControlledGate>(&op)) {
-                if(!controlled->kernel().diagonal() || controlled->kernel().targets().size()>1)break;
-                Integer mask=0,pattern=0;
-                for(std::size_t j=0;j<controlled->controls().size();++j) {
-                    const auto bit=detail::bit(controlled->controls()[j]);mask|=bit;
-                    if(((controlled->pattern()>>j)&1)!=0)pattern|=bit;
-                }
+                if(controlled->kernel().targets().size()>1) break;
                 const auto& g=controlled->kernel();
-                if(g.targets().empty())state=state.modulated(mask,pattern,g.matrix()[0],budget);
+                if(!g.diagonal()) state=optimization::act_controlled(state,*controlled,budget);
                 else {
-                    const auto bit=detail::bit(g.targets()[0]);
-                    state=state.modulated(mask|bit,pattern,g.matrix()[0],budget);
-                    state=state.modulated(mask|bit,pattern|bit,g.matrix()[3],budget);
+                    Integer mask=0,pattern=0;
+                    for(std::size_t j=0;j<controlled->controls().size();++j) {
+                        const auto bit=detail::bit(controlled->controls()[j]);mask|=bit;
+                        if(((controlled->pattern()>>j)&1)!=0)pattern|=bit;
+                    }
+                    if(g.targets().empty()) state=state.modulated(mask,pattern,g.matrix()[0],budget);
+                    else {
+                        const auto bit=detail::bit(g.targets()[0]);
+                        state=state.modulated(mask|bit,pattern,g.matrix()[0],budget);
+                        state=state.modulated(mask|bit,pattern|bit,g.matrix()[3],budget);
+                    }
                 }
                 removed+=controlled->controls().size()+g.matrix().size();
                 entangled|=!controlled->controls().empty();
@@ -58,8 +62,12 @@ QuantumCircuit PrefixAbsorber::absorb_compressed_impl(const QuantumCircuit& sour
             }
             if(state.nodes()>max_nodes) break;
             if(!entangled || (i+1!=end && (i+1)%8!=0)) continue;
+            if(i+1!=end && state.nodes()>2048) continue;
             if(report) ++report->candidates;
-            auto train=TensorTrain::from_diagram(state);const Integer gain=initial_cost+removed-train.stored_entries();
+            auto train=TensorTrain::from_diagram(state);
+            // A complete ket avoids building both copies of every gate in
+            // the Born graph and their intermediate wire assignments.
+            const Integer gain=initial_cost+removed*(i+1==source.operations().size()?4:1)-train.stored_entries();
             if(gain>best_gain) {
                 best_gain=gain;result.initial_=std::make_shared<const TensorTrain>(std::move(train));result.basis_=0;result.compiled_=false;
                 result.operations_.assign(source.operations().begin()+i+1,source.operations().end());

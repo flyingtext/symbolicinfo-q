@@ -2,6 +2,7 @@
 #include "carrier/representation/deferred/middle/decision_diagram.hpp"
 #include "carrier/representation/deferred/front/quantum_circuit.hpp"
 namespace carrier::optimization {
+DecisionDiagram act_controlled(const DecisionDiagram&,const ControlledGate&,std::size_t budget);
 // DD algebra primitive shared by explicit DD evolution and optional prefix absorption.
 template<class Builder> std::size_t act_compressed_root(Builder& builder,const std::vector<Integer>& scope,std::size_t root,const Gate& gate) {
 

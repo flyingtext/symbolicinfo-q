@@ -3,12 +3,15 @@
 #include <iostream>
 #include <source_location>
 using namespace carrier;
+// These tests exercise the phase kernels. Survey rewrites (0182-0184) cancel H.H on
+// idle wires, after which the kernels decline sparse boundaries by design.
+// Pin them off so the kernels stay under test.
 void check(bool b,std::source_location loc=std::source_location::current()){if(!b)throw std::runtime_error("phase reduction check failed at "+std::to_string(loc.line()));}
 void near(Number a,Number b,std::source_location loc=std::source_location::current()){using std::abs;auto d=(a-b).complex();check(abs(d.real)+abs(d.imag)<=std::max(Real(32768)*std::numeric_limits<Real>::epsilon(),Number::decimal("1e-60").real()),loc);}
 int main(){try{
  Real large=1;for(int i=0;i<std::numeric_limits<Real>::digits10+2;++i)large*=10;
  for(bool enabled:{false,true}){
-  auto policy=optimization::Policy{}.with("0152",enabled);auto reducer=optimization::phase_reduction(policy);
+  auto policy=optimization::Policy{}.with("0182",false).with("0183",false).with("0184",false).with("0152",enabled);auto reducer=optimization::phase_reduction(policy);
   Complex sum{0,0},correction{0,0};reducer.accumulate(sum,correction,{large,-large});for(unsigned i=0;i<32;++i)reducer.accumulate(sum,correction,{1,-1});reducer.accumulate(sum,correction,{-large,large});
   if(enabled)near(Number(sum),Number(Complex{32,-32}));else check(sum.real>=0 && sum.real<=32);
   for(unsigned count:{0u,1u,3u,5u,17u}){

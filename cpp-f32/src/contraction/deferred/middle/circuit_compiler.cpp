@@ -12,6 +12,7 @@
 #include "carrier/contraction/deferred/middle/prefix_absorber.hpp"
 #include "carrier/contraction/deferred/middle/circuit_compiler.hpp"
 #include <set>
+#include "carrier/common/execution/progress.hpp"
 #include "carrier/contraction/deferred/back/local_matrix_product.hpp"
 #include "carrier/contraction/deferred/middle/compiled_iteration.hpp"
 #include "carrier/representation/deferred/middle/symbolic_gate.hpp"
@@ -160,9 +161,28 @@ QuantumCircuit CircuitCompiler::local_only(const QuantumCircuit& source,SearchRe
 QuantumCircuit CircuitCompiler::compile(const QuantumCircuit& input_source,optimization::Policy policy) {
     if(has_controlled(input_source.operations())) {
         auto result=input_source;
-        if(input_source.layer_ends().empty() && std::any_of(input_source.operations().begin(),input_source.operations().end(),[](const auto& op) {
-            const auto* c=std::get_if<ControlledGate>(&op);return c && c->kernel().diagonal() && c->kernel().targets().size()<=1;
-        }))result=PrefixAbsorber::absorb_compressed(input_source,32,2048,262144,nullptr,policy);
+        if(input_source.layer_ends().empty() && policy.enabled("0033")) {
+            const auto& ops=input_source.operations();
+            std::size_t permutations=0;
+            bool diagonal=false,controlled_permutation=false;
+            for(const auto& op:ops) {
+                if(const auto* gate=std::get_if<Gate>(&op)) permutations+=gate->monomial();
+                if(const auto* c=std::get_if<ControlledGate>(&op)) {
+                    const auto& kernel=c->kernel();
+                    diagonal|=kernel.diagonal() && kernel.targets().size()<=1;
+                    controlled_permutation|=kernel.monomial() && kernel.targets().size()==1 && !kernel.diagonal();
+                    permutations+=kernel.monomial();
+                }
+            }
+            // Permutations preserve support. Extend the trial while its DD
+            // stays compact, retaining only profitable train checkpoints.
+            const bool extend=controlled_permutation && permutations>ops.size()/2;
+            if(extend || diagonal) {
+                ProgressScope trial("cpu.compile.compressed",0,true,
+                    extend?"monomial majority with controlled permutations":"controlled diagonal prefix");
+                result=PrefixAbsorber::absorb_compressed(input_source,extend?ops.size():32,2048,262144,nullptr,policy);
+            }
+        }
         result.compiled_=true;result.slice_slot_=std::make_shared<CircuitSliceSlot>();
         (void)compile_slice_program(result,policy);return result;
     }
@@ -200,6 +220,21 @@ QuantumCircuit CircuitCompiler::compile(const QuantumCircuit& input_source,optim
         return result;
     }
     auto result=accumulated.operations().size()>=32?search(accumulated,4,32,10,2048,nullptr,policy):local(accumulated,true,0,policy);
+    // A deep succession of mixers and phase layers can make the doubled
+    // Born graph expensive even when its evolving ket is compact.
+    if(policy.enabled("0033") && !circuit::registered_execution_region(result,policy)) {
+        std::size_t phases=0,mixers=0;
+        for(const auto& op:result.operations()) {
+            phases+=std::holds_alternative<PhasePolynomial>(op);
+            if(const auto* g=std::get_if<Gate>(&op)) mixers+=!g->monomial();
+        }
+        if(std::min(phases,mixers)>4*result.qubits() &&
+           !GaussPhasePlan::compile(source,policy,GaussPhasePlan::Use::probability)) {
+            ProgressScope trial("cpu.compile.compressed",0,true,"repeated phase and mixing layers");
+            auto candidate=PrefixAbsorber::absorb_compressed(result,result.operations().size(),32768,1048576,nullptr,policy);
+            if(candidate.operations().empty()) result=std::move(candidate);
+        }
+    }
     // As for explicit layers, retain the phase boundary witness before
     // large local rewrites replace CZ or coalesce the two Hadamard layers.
     if(GaussPhasePlan::has_boundaries(source,policy))

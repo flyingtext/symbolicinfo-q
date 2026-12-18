@@ -855,21 +855,19 @@ int main(int argc,char** argv) {
                 telemetry.phase("marginals");
                 Stage s("back","exact marginals over "+std::to_string(k)+" measured bits ("+std::to_string(std::size_t(1)<<k)+" patterns)",std::size_t(1)<<k);
                 Integer mask=0;for(const auto& m:program.measurements)bit_set(mask,unsigned(m.qubit));
-                std::map<std::string,Real> acc;std::size_t roundoff=0;
+                std::map<std::string,Real> acc;
                 for(std::size_t pattern=0;pattern<(std::size_t(1)<<k);++pattern) {
                     Integer key=0;
                     for(std::size_t b=0;b<k;++b)if((pattern>>b)&1)bit_set(key,unsigned(program.measurements[b].qubit));
                     const Real pr=distribution->marginal(mask,key);
                     s.completed();
                     trace("back","marginal "+key_bits(key,program.qubits)+" = "+real_str(pr,opt.precision));
-                    // Contraction round-off (e.g. 1e-223 at 100 digits) is not a reachable outcome.
-                    if(pr>std::numeric_limits<Real>::epsilon()*16)acc[outcome(program,key)]+=pr;
-                    else if(pr!=0){++roundoff;debug("back","drop round-off marginal "+key_bits(key,program.qubits)+" = "+real_str(pr,4));}
+                    if(pr!=0) acc[outcome(program,key)]+=pr;
                 }
                 exact.assign(acc.begin(),acc.end());
                 std::stable_sort(exact.begin(),exact.end(),[](auto& a,auto& b){return a.second>b.second;});
                 probabilities_ms=s.elapsed();
-                info("back","nonzero outcomes: "+std::to_string(exact.size())+(roundoff?" ("+std::to_string(roundoff)+" round-off entries dropped)":""));
+                info("back","nonzero outcomes: "+std::to_string(exact.size()));
             }
         }
 #ifdef CARRIER_QASM_GPU

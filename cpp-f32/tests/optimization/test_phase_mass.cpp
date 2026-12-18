@@ -2,6 +2,9 @@
 #include "carrier/contraction/distribution/back/probability_contraction.hpp"
 #include <iostream>
 using namespace carrier;
+// These tests exercise the phase kernels. Survey rewrites (0182-0184) cancel H.H on
+// idle wires, after which the kernels decline sparse boundaries by design.
+// Pin them off so the kernels stay under test.
 void check(bool b){if(!b)throw std::runtime_error("phase mass check failed");}
 void near(Real a,Real b){using std::abs;check(abs(a-b)<std::max(Real(8192)*std::numeric_limits<Real>::epsilon(),Number::decimal("1e-60").real()));}
 int main(){try{
@@ -12,7 +15,7 @@ int main(){try{
 
  // 0004 must also be captured by a cached phase mass plan.
  for(bool enabled:{true,false,true}) {
-  const auto policy=optimization::Policy{}.with("0004",enabled);
+  const auto policy=optimization::Policy{}.with("0182",false).with("0183",false).with("0184",false).with("0004",enabled);
   for(bool conditioned:{false,true}) {
    std::vector<Predicate> conditions;
    if(conditioned) conditions.push_back(Predicate::modulo(4,3));
@@ -30,7 +33,7 @@ int main(){try{
   }
  }
  for(bool adaptive:{false,true})for(bool owner:{false,true})for(bool enabled:{false,true})for(bool conditioned:{false,true}){
-  auto policy=optimization::Policy{}.with("0099",adaptive).with("0103",enabled).with("0015",false).with("0168",owner);
+  auto policy=optimization::Policy{}.with("0182",false).with("0183",false).with("0184",false).with("0099",adaptive).with("0103",enabled).with("0015",false).with("0168",owner);
   std::vector<Predicate> conditions;if(conditioned)conditions.push_back(Predicate::subcube(2,0));
   auto tree=PhaseMassPlan::compile(circuit,conditions,policy);check(bool(tree)==enabled);if(tree)check(tree->nodes()==15);
   ProbabilityContraction probability(circuit,conditions,policy);

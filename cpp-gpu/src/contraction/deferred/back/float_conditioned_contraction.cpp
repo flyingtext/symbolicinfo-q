@@ -168,9 +168,15 @@ std::optional<Number> ContractionPlan::floating_sum(const std::vector<AdaptiveFa
     };
     // CPU ranking models workers, memo tables and Gray scheduling. GPU ranking
     // counts total node work: CPU worker count cannot discount GPU slice work.
+    // Rank with the model of the device that executes the candidate: automatic
+    // selection keeps arenas below the dispatch threshold on the CPU.
+    auto ranks_on_gpu=[](const Layout& a) {
+        const auto backend=ComputeExecutor::selected();
+        return is_gpu_backend(backend) || (backend==ComputeBackend::automatic && a.cells>=32768);
+    };
     auto wall_work=[&](const ContractionPlan& p,const Layout& a,const std::vector<Integer>& selected)->Integer {
         const auto workers=workers_for(selected.size(),a.cells);
-        if(ComputeExecutor::selected()!=ComputeBackend::cpu) {
+        if(ranks_on_gpu(a)) {
             Integer per_assignment=p.work();
             for(std::size_t i=0;i<original.size();++i)per_assignment+=a.sizes[i];
             return per_assignment*(Integer(1)<<selected.size());

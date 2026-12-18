@@ -447,6 +447,25 @@ DecisionDiagram DecisionDiagram::from_train(const TensorTrain& train,std::size_t
     const auto root=optimization::PreserveInitialBonds::diagram_root(train,builder);
     return builder.finish(std::move(initial_scope),root);
 }
+DecisionDiagram optimization::act_controlled(const DecisionDiagram& state,const ControlledGate& gate,std::size_t budget) {
+    detail::DDBuilder builder(budget,state.optimizations());
+    const auto root=builder.import(state);
+    // Build complementary projectors in DD order. Pattern bits refer to
+    // positions in the original control list, not sorted wire indices.
+    std::map<Integer,bool> controls;
+    for(std::size_t i=0;i<gate.controls().size();++i)
+        controls.emplace(gate.controls()[i],((gate.pattern()>>i)&1)!=0);
+    const auto zero=builder.terminal(0),one=builder.terminal(1);
+    auto on=one,off=zero;
+    for(auto it=controls.rbegin();it!=controls.rend();++it) {
+        const auto& [wire,bit]=*it;
+        on=builder.branch(wire,bit?zero:on,bit?on:zero);
+        off=builder.branch(wire,bit?one:off,bit?off:one);
+    }
+    const auto active=act_compressed_root(builder,state.variables(),builder.apply(true,root,on),gate.kernel());
+    const auto inactive=builder.apply(true,root,off);
+    return builder.finish(state.variables(),builder.apply(false,inactive,active));
+}
 DecisionDiagram DecisionDiagram::acted(const Gate& gate,std::size_t budget) const {
     detail::DDBuilder builder(budget,policy_);
     return optimization::act_compressed(builder,*this,gate);

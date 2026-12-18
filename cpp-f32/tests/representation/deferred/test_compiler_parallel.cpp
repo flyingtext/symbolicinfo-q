@@ -24,7 +24,11 @@ int main(){try {
     std::atomic<unsigned> active{0},peak{0};std::vector<std::size_t> visited;
     ordered_trials(8,compile_parallel_width({},true),{},[&](std::size_t i){
         auto now=++active;auto previous=peak.load();while(previous<now && !peak.compare_exchange_weak(previous,now)){}
-        std::this_thread::sleep_for(std::chrono::milliseconds(4));--active;
+        // Hold each trial until another one overlaps it (bounded), so the check
+        // observes real simultaneity rather than how fast pool threads wake up.
+        const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(2);
+        while(Parallel::concurrency()>1 && peak<2 && std::chrono::steady_clock::now()<deadline)std::this_thread::yield();
+        --active;
         if(i==3)throw std::runtime_error("speculative failure");return i;
     },[&](std::size_t i,auto take){check(take()==i);visited.push_back(i);return i==2;});
     check(visited==std::vector<std::size_t>({0,1,2}));

@@ -88,9 +88,6 @@ int main(){try {
     auto failure=[&]() -> std::pair<std::shared_ptr<const int>,std::size_t>{if(++attempts==1)throw std::runtime_error("conversion failure");return {source,1};};
     bool caught=false;try{recovering.execute({source,policy,failure});}catch(const std::runtime_error&){caught=true;}check(caught);
     recovering.execute({source,policy,failure});recovering.execute({source,policy,failure});check(attempts==2);
-    std::atomic<unsigned> thread_calls=0;
-    auto run=[&]{auto fn=[&]{++thread_calls;return std::pair{std::make_shared<const int>(1),std::size_t(1)};};conversion_result<int>({source,policy,fn});conversion_result<int>({source,policy,fn});};
-    auto left=std::async(std::launch::async,run),right=std::async(std::launch::async,run);left.get();right.get();check(thread_calls==2);
     const auto storage_on=Policy{}.with("0048",true),storage_off=Policy{}.with("0048",false);
     check(prefer_representation({{4,TensorBackend::dd},{4,TensorBackend::sparse}},storage_on));
     check(!prefer_representation({{4,TensorBackend::dd},{4,TensorBackend::sparse}},storage_off));

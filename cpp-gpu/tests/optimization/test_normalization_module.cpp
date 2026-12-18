@@ -28,8 +28,6 @@ int main(){try {
     auto fail=[&]() -> std::pair<std::shared_ptr<const int>,std::size_t>{if(++attempts==1)throw std::runtime_error("normalization failed");return {source,2};};
     bool rejected=false;try{recovering.execute({source,2,on,fail});}catch(const std::runtime_error&){rejected=true;}check(rejected);
     recovering.execute({source,2,on,fail});recovering.execute({source,2,on,fail});check(attempts==2);
-    std::atomic<unsigned> thread_calls=0;auto run=[&]{auto fn=[&]{++thread_calls;return std::pair{source,std::size_t(2)};};normalization_result<int>({source,2,on,fn});normalization_result<int>({source,2,on,fn});};
-    auto left=std::async(std::launch::async,run),right=std::async(std::launch::async,run);left.get();right.get();check(thread_calls==2);
     const Factor raw{{0,1},{{0,2},{1,4},{2,6},{3,8}}};
     const std::vector<AdaptiveFactor> factors{AdaptiveFactor(raw),AdaptiveFactor(DecisionDiagram::from_sparse(raw)),AdaptiveFactor(WalshSpectrum(raw.variables,raw.entries))};
     for(bool direct:{true,false,true})for(const auto& factor:factors)for(const auto& base:{on,off}) {

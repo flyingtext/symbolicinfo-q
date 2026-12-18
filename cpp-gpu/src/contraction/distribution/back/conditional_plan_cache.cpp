@@ -1,5 +1,5 @@
 #include "representation/individual/back/numeric-bit-operations/strategy.hpp"
-#include "carrier/contraction/deferred/back/exact-identity-products/operation.hpp"
+#include "contraction/distribution/back/scalar_product.hpp"
 #include "contraction/distribution/back/conditioned-dependency-memo/proxy.hpp"
 #include "contraction/distribution/back/active-boundary-cache/proxy.hpp"
 #include "carrier/contraction/deferred/back/dense_contraction.hpp"
@@ -187,9 +187,9 @@ Number ConditionalPlanCache::mass(Integer mask,Integer pattern) const {
     if(mask<0 || pattern<0) throw std::invalid_argument("negative assignment");
     mask&=(Integer(1)<<impl_->outputs.size())-1;
     if((pattern&mask)!=pattern) return 0;
-    Number result=1;
-    for(const auto& factor:impl_->query(mask,pattern,-1)) result=product(result,factor.at(0));
-    return result;
+    detail::ScalarProduct result;
+    for(const auto& factor:impl_->query(mask,pattern,-1)) result.multiply(factor.at(0),product);
+    return result.absolute();
 }
 std::array<Number,2> ConditionalPlanCache::split(Integer mask,Integer pattern,std::size_t bit) const {
     const optimization::NumberProduct product(impl_->policy.optimizations);
@@ -203,10 +203,11 @@ std::array<Number,2> ConditionalPlanCache::split(Integer mask,Integer pattern,st
         const auto value=mass(mask,pattern);
         return bits.test(pattern,bit)?std::array<Number,2>{0,value}:std::array<Number,2>{value,0};
     }
-    std::array<Number,2> result{1,1};
+    std::array<detail::ScalarProduct,2> result;
     for(const auto& factor:impl_->query(mask,pattern,impl_->outputs[bit]))
-        for(std::size_t i=0;i<2;++i) result[i]=product(result[i],factor.at(factor.variables().empty()?Integer(0):Integer(i)));
-    return result;
+        for(std::size_t i=0;i<2;++i)
+            result[i].multiply(factor.at(factor.variables().empty()?Integer(0):Integer(i)),product);
+    return {result[0].absolute(),result[1].absolute()};
 }
 std::array<Number,2> ConditionalPlanCache::conditional_split(Integer mask,Integer pattern,std::size_t bit) const {
     const optimization::NumberProduct product(impl_->policy.optimizations);

@@ -1,4 +1,4 @@
-#include "carrier/contraction/deferred/back/exact-identity-products/operation.hpp"
+#include "contraction/distribution/back/scalar_product.hpp"
 #include "representation/deferred/middle/product-sum/strategy.hpp"
 #include "representation/deferred/back/tensor_utils.hpp"
 #include "contraction/deferred/middle/product-and-component-paths/strategy.hpp"
@@ -95,7 +95,7 @@ std::optional<Number> FactorContraction::product_mass_impl(const std::vector<Int
     std::set<Integer> seen;
     for(const auto& factor:factors_) for(const auto& v:factor.variables())
         if(!positions.contains(v) || !seen.insert(v).second) return {};
-    Number result=1;
+    detail::ScalarProduct result;
     for(const auto& factor:factors_) {
         Integer local_mask=0,local_pattern=0;
         for(std::size_t i=0;i<factor.variables().size();++i) {
@@ -103,12 +103,12 @@ std::optional<Number> FactorContraction::product_mass_impl(const std::vector<Int
             if(bits.test(mask,p)) bits.set(local_mask,i);
             if(bits.test(pattern,p)) bits.set(local_pattern,i);
         }
-        result=product(result,factor.contract(local_mask,local_pattern,policy_.optimizations));
+        result.multiply(factor.contract(local_mask,local_pattern,policy_.optimizations),product);
     }
     // A zero factor can erase the entire graph; otherwise absent axes are free.
     for(std::size_t i=0;i<outputs.size();++i)
-        if(!seen.contains(outputs[i]) && !bits.test(mask,i)) result=product(result,Number(2));
-    return result;
+        if(!seen.contains(outputs[i]) && !bits.test(mask,i)) result.multiply(Number(2),product);
+    return result.absolute();
 }
 std::optional<FactorContraction> FactorContraction::contract_components(const std::set<Integer>& retained,std::size_t max_scope,std::size_t memo_units,const Integer& workspace_bytes) const {
         std::vector<std::size_t> parent(factors_.size());

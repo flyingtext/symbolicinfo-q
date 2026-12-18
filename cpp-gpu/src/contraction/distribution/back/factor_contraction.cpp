@@ -1,9 +1,10 @@
 #include "representation/deferred/middle/tensor-train-initial-state/strategy.hpp"
-#include "carrier/contraction/deferred/back/exact-identity-products/operation.hpp"
+#include "contraction/distribution/back/scalar_product.hpp"
 #include "contraction/deferred/middle/product-and-component-paths/strategy.hpp"
 #include "carrier/common/numeric/born_mass.hpp"
 #include "carrier/contraction/distribution/back/factor_contraction.hpp"
 #include <algorithm>
+#include "carrier/common/execution/progress.hpp"
 #include "carrier/contraction/deferred/back/grouped_gather_plan.hpp"
 #include "carrier/contraction/deferred/middle/functional_reducer.hpp"
 #include "contraction/distribution/back/conditioned-order-cache/proxy.hpp"
@@ -45,9 +46,12 @@ FactorContraction::FactorContraction(const FactorGraph& graph, RepresentationPol
     for (auto& factor:ready) factors_.push_back(std::move(*factor));
 }
 FactorContraction FactorContraction::prepare_queries(const FactorGraph& graph,std::size_t max_scope,bool search,optimization::Policy optimizations) {
-    FactorContraction result(graph,RepresentationPolicy{.optimizations=optimizations});
+    auto result=ProgressScope::run("cpu.frontier.reduce",[&] {
+        return FactorContraction(graph,RepresentationPolicy{.optimizations=optimizations});
+    });
     const std::set<Integer> retained(graph.outputs().begin(),graph.outputs().end());
     if(search && retained.size()>16 && retained.size()<=128) {
+        ProgressScope planning("cpu.frontier.preview");
         ContractionPlan::Scopes scopes;
         for(const auto& factor:result.factors_) scopes.push_back(factor.variables());
         const ContractionPlan::Topology topology(std::move(scopes));
@@ -70,12 +74,23 @@ FactorContraction FactorContraction::prepare_queries(const FactorGraph& graph,st
         }
         max_scope=selected;
     }
-    while (result.step(Integer(Parallel::concurrency()),retained,max_scope)!=0) {}
+    {
+        ProgressScope execution("cpu.frontier.eliminate");
+        while (result.step(Integer(Parallel::concurrency()),retained,max_scope)!=0) {}
+    }
     // Fuse only equal, bounded output scopes; never join independent components.
     std::map<std::vector<Integer>,AdaptiveFactor> outputs;
     std::vector<AdaptiveFactor> rest;
+    const optimization::NumberProduct product(optimizations);
+    detail::ScalarProduct scalars;
+    bool has_scalar=false;
     for (auto& factor:result.factors_) {
         const auto scope=factor.variables();
+        if(scope.empty()) {
+            has_scalar=true;
+            scalars.multiply(factor.at(0),product);
+            continue;
+        }
         if (scope.size()>max_scope || !std::all_of(scope.begin(),scope.end(),
                 [&](const Integer& v){return retained.contains(v);})) {
             rest.push_back(std::move(factor)); continue;
@@ -84,6 +99,11 @@ FactorContraction FactorContraction::prepare_queries(const FactorGraph& graph,st
         if (found==outputs.end()) outputs.emplace(scope,std::move(factor));
         else found->second=found->second.multiplied(factor,result.policy_);
     }
+    if(has_scalar) scalars.emit([&](Number value) {
+        Factor scalar;
+        if(!value.is_zero()) scalar.entries.emplace(0,std::move(value));
+        rest.emplace_back(std::move(scalar),optimizations);
+    });
     for (auto& [scope,factor]:outputs) {
         (void)scope;
         if (Integer(factor.units())>result.peak_entries_) result.peak_entries_=factor.units();
@@ -124,12 +144,11 @@ std::array<Number,2> FactorContraction::split(const Integer& variable) const {
     const optimization::NumberProduct product(policy_.optimizations);
     if (variable<0) throw std::invalid_argument("negative split variable");
     const auto cursor=contracted({variable});
-    std::array<Number,2> result{Number(1),Number(1)};
-    for (const auto& factor:cursor.factors_) {
-        for (std::size_t i=0;i<2;++i)
-            result[i]=product(result[i],factor.at(factor.variables().empty()?Integer(0):Integer(i)));
-    }
-    return result;
+    std::array<detail::ScalarProduct,2> result;
+    for(const auto& factor:cursor.factors_)
+        for(std::size_t i=0;i<2;++i)
+            result[i].multiply(factor.at(factor.variables().empty()?Integer(0):Integer(i)),product);
+    return {result[0].absolute(),result[1].absolute()};
 }
 std::optional<Number> FactorContraction::product_mass(const std::vector<Integer>& outputs,const Integer& mask,const Integer& pattern) const {
     if(mask<0 || pattern<0) throw std::invalid_argument("negative subcube");
@@ -260,9 +279,9 @@ FactorContraction FactorContraction::advance(Integer variables) const {
 Number FactorContraction::result() const {
     const optimization::NumberProduct product(policy_.optimizations);
     if (!complete()) throw std::logic_error("factor contraction is not complete");
-    Number value=1;
-    for (const auto& f : factors_) value = product(value,f.at(0));
-    return value;
+    detail::ScalarProduct value;
+    for(const auto& f:factors_) value.multiply(f.at(0),product);
+    return value.absolute();
 }
 Real FactorContraction::mass(const QuantumCircuit& circuit, const std::vector<Predicate>& conditions,optimization::Policy optimizations) {
     if(circuit.initial_state() && circuit.operations().empty() && optimization::initial_state(optimizations).preserves_bonds()) {
